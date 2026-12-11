@@ -1,0 +1,32 @@
+import type { EncryptedPayloadPackage, SignedEncryptedPayload, SigningPublicKey } from "./browserEncryption";
+import { createEncryptionWorkerBridge, type EncryptionWorkerBridge, type WorkerSessionPublicState } from "./encryptionWorker";
+
+export type WorkerCryptoClient = {
+  publicState: Promise<WorkerSessionPublicState>;
+  encrypt(plaintext: Uint8Array, contentType?: string): Promise<EncryptedPayloadPackage>;
+  decrypt(pkg: EncryptedPayloadPackage): ReturnType<EncryptionWorkerBridge["decrypt"]>;
+  sign(pkg: EncryptedPayloadPackage): Promise<SignedEncryptedPayload>;
+  verify(signed: SignedEncryptedPayload, signer: SigningPublicKey): Promise<true>;
+  verifyOwn(signed: SignedEncryptedPayload): Promise<true>;
+  exportVault(passphrase: string): Promise<string>;
+  importVault(blob: string, passphrase: string): Promise<WorkerSessionPublicState>;
+  clearSecrets(): Promise<void>;
+  close(): void;
+};
+
+export function createWorkerCryptoClient(options: { timeoutMs?: number } = {}): WorkerCryptoClient {
+  const bridge = createEncryptionWorkerBridge(options);
+  const publicState = bridge.initialize();
+  return {
+    publicState,
+    encrypt: (plaintext, contentType) => bridge.encrypt(plaintext, contentType),
+    decrypt: (pkg) => bridge.decrypt(pkg),
+    sign: (pkg) => bridge.sign(pkg),
+    verify: (signed, signer) => bridge.verify(signed, signer),
+    verifyOwn: (signed) => bridge.verifyOwn(signed),
+    exportVault: (passphrase) => bridge.exportVault(passphrase),
+    importVault: (blob, passphrase) => bridge.importVault(blob, passphrase),
+    clearSecrets: () => bridge.clearSecrets(),
+    close: () => bridge.terminate(),
+  };
+}

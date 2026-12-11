@@ -1,0 +1,424 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-vantablack: var(--vantablack);
+  --color-manta-black: var(--manta-black);
+  --color-meteorite-gray: var(--meteorite-gray);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-apple: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/*
+ * Cosmic theme — deep-space dark UI.
+ * Palette: void indigo/violet backgrounds, nebula violet primary, cyan plasma accent.
+ * We make :root itself dark so the whole app is cosmic by default.
+ */
+:root {
+  --radius: 0.75rem;
+
+  /* Vantablack: deepest possible on-screen black (true #000). */
+  --vantablack: oklch(0 0 0);
+  /* Manta Black: deep near-black (#0A0A0A, RGB 10,10,10) — keeps subtle depth. */
+  --manta-black: oklch(0.07 0 0);
+  /* Meteorite / Neodymium gray: cool metallic gray with a faint violet-blue cast,
+     evoking meteoritic iron and neodymium metal. RGB ~ (122, 126, 138) / #7A7E8A. */
+  --meteorite-gray: oklch(0.58 0.018 275);
+  --meteorite-gray-rgb: 122 126 138;
+
+  --background: oklch(0.16 0.035 280);
+  --foreground: oklch(0.93 0.012 280);
+
+  --card: oklch(0.21 0.04 280);
+  --card-foreground: oklch(0.93 0.012 280);
+  --popover: oklch(0.19 0.04 281);
+  --popover-foreground: oklch(0.93 0.012 280);
+
+  --primary: oklch(0.62 0.21 295);
+  --primary-foreground: oklch(0.98 0.01 295);
+
+  --secondary: oklch(0.27 0.045 281);
+  --secondary-foreground: oklch(0.9 0.02 285);
+
+  --muted: oklch(0.25 0.035 281);
+  --muted-foreground: oklch(0.72 0.03 285);
+
+  --accent: oklch(0.74 0.16 200);
+  --accent-foreground: oklch(0.16 0.04 280);
+
+  --destructive: oklch(0.62 0.23 18);
+  --destructive-foreground: oklch(0.98 0.01 18);
+
+  --border: oklch(0.7 0.05 290 / 16%);
+  --input: oklch(0.7 0.05 290 / 20%);
+  --ring: oklch(0.62 0.21 295);
+
+  --chart-1: oklch(0.66 0.2 295);
+  --chart-2: oklch(0.74 0.16 200);
+  --chart-3: oklch(0.7 0.17 330);
+  --chart-4: oklch(0.78 0.15 95);
+  --chart-5: oklch(0.6 0.16 250);
+
+  --sidebar: oklch(0.18 0.04 281);
+  --sidebar-foreground: oklch(0.9 0.012 280);
+  --sidebar-primary: oklch(0.62 0.21 295);
+  --sidebar-primary-foreground: oklch(0.98 0.01 295);
+  --sidebar-accent: oklch(0.27 0.045 281);
+  --sidebar-accent-foreground: oklch(0.95 0.01 285);
+  --sidebar-border: oklch(0.7 0.05 290 / 14%);
+  --sidebar-ring: oklch(0.62 0.21 295);
+}
+
+/* .dark mirrors :root so ThemeProvider in either mode stays cosmic */
+.dark {
+  --vantablack: oklch(0 0 0);
+  --manta-black: oklch(0.07 0 0);
+  --meteorite-gray: oklch(0.58 0.018 275);
+  --meteorite-gray-rgb: 122 126 138;
+  --background: oklch(0.16 0.035 280);
+  --foreground: oklch(0.93 0.012 280);
+  --card: oklch(0.21 0.04 280);
+  --card-foreground: oklch(0.93 0.012 280);
+  --popover: oklch(0.19 0.04 281);
+  --popover-foreground: oklch(0.93 0.012 280);
+  --primary: oklch(0.62 0.21 295);
+  --primary-foreground: oklch(0.98 0.01 295);
+  --secondary: oklch(0.27 0.045 281);
+  --secondary-foreground: oklch(0.9 0.02 285);
+  --muted: oklch(0.25 0.035 281);
+  --muted-foreground: oklch(0.78 0.03 285);
+  --ring: oklch(0.7 0.2 295);
+  --accent-foreground: oklch(0.16 0.04 280);
+  --destructive: oklch(0.62 0.23 18);
+  --destructive-foreground: oklch(0.98 0.01 18);
+  --border: oklch(0.7 0.05 290 / 16%);
+  --input: oklch(0.7 0.05 290 / 20%);
+  --ring: oklch(0.62 0.21 295);
+  --chart-1: oklch(0.66 0.2 295);
+  --chart-2: oklch(0.74 0.16 200);
+  --chart-3: oklch(0.7 0.17 330);
+  --chart-4: oklch(0.78 0.15 95);
+  --chart-5: oklch(0.6 0.16 250);
+  --sidebar: oklch(0.18 0.04 281);
+  --sidebar-foreground: oklch(0.9 0.012 280);
+  --sidebar-primary: oklch(0.62 0.21 295);
+  --sidebar-primary-foreground: oklch(0.98 0.01 295);
+  --sidebar-accent: oklch(0.27 0.045 281);
+  --sidebar-accent-foreground: oklch(0.95 0.01 285);
+  --sidebar-border: oklch(0.7 0.05 290 / 14%);
+  --sidebar-ring: oklch(0.62 0.21 295);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  :where(a, button, [role="button"], input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    /* Deep-space backdrop: layered radial nebulae over a near-black void */
+    background-color: oklch(0.13 0.03 280);
+    background-image:
+      radial-gradient(ellipse 80% 60% at 15% -10%, oklch(0.4 0.18 300 / 0.35), transparent 60%),
+      radial-gradient(ellipse 70% 60% at 100% 0%, oklch(0.45 0.15 210 / 0.28), transparent 55%),
+      radial-gradient(ellipse 90% 70% at 50% 120%, oklch(0.4 0.16 330 / 0.22), transparent 60%);
+    background-attachment: fixed;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [type="button"]:not(:disabled),
+  [type="submit"]:not(:disabled),
+  [type="reset"]:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
+
+@layer components {
+  .container {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .flex {
+    min-height: 0;
+    min-width: 0;
+  }
+
+  @media (min-width: 640px) {
+    .container {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container {
+      padding-left: 2rem;
+      padding-right: 2rem;
+      max-width: 1280px;
+    }
+  }
+
+  /* --- Cosmic utility classes --- */
+
+  /* Vantablack: true-black backdrop that makes the starfield/nebula pop */
+  .bg-manta-black {
+    background-color: var(--manta-black);
+  }
+
+  .text-manta-black {
+    color: var(--manta-black);
+  }
+
+  /* Meteorite / Neodymium gray utilities (RGB ~122,126,138 / #7A7E8A) */
+  .bg-meteorite-gray {
+    background-color: var(--meteorite-gray);
+  }
+  .text-meteorite-gray {
+    color: var(--meteorite-gray);
+  }
+  .border-meteorite-gray {
+    border-color: var(--meteorite-gray);
+  }
+  .border-l-meteorite-gray {
+    border-left-color: var(--meteorite-gray);
+  }
+  /* Brushed-metal meteorite gradient surface */
+  .bg-meteorite-metal {
+    background-image: linear-gradient(
+      135deg,
+      rgb(var(--meteorite-gray-rgb) / 1) 0%,
+      rgb(var(--meteorite-gray-rgb) / 0.55) 45%,
+      oklch(0.42 0.02 275) 100%
+    );
+  }
+
+  .bg-vantablack {
+    background-color: var(--vantablack);
+  }
+  .text-vantablack {
+    color: var(--vantablack);
+  }
+
+  /* Glassy panel with subtle nebula sheen */
+  .cosmic-card {
+    background: linear-gradient(
+      160deg,
+      oklch(0.24 0.05 285 / 0.7),
+      oklch(0.18 0.04 280 / 0.6)
+    );
+    border: 1px solid oklch(0.7 0.08 295 / 0.16);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Gradient text for headlines */
+  .cosmic-text {
+    background: linear-gradient(
+      100deg,
+      oklch(0.85 0.08 290),
+      oklch(0.78 0.16 295) 40%,
+      oklch(0.82 0.14 205)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Soft outer glow for primary CTAs / focal elements */
+  .cosmic-glow {
+    box-shadow:
+      0 0 0 1px oklch(0.62 0.21 295 / 0.4),
+      0 8px 40px -8px oklch(0.62 0.21 295 / 0.55);
+  }
+
+  .cosmic-glow-cyan {
+    box-shadow:
+      0 0 0 1px oklch(0.74 0.16 200 / 0.4),
+      0 8px 40px -10px oklch(0.74 0.16 200 / 0.5);
+  }
+
+  /* Hairline divider that fades like a horizon */
+  .cosmic-divider {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      oklch(0.7 0.08 295 / 0.4),
+      transparent
+    );
+  }
+
+  /* Subtle background texture for the prototype surface. */
+  .starfield {
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, white, transparent),
+      radial-gradient(1px 1px at 70% 60%, white, transparent),
+      radial-gradient(1px 1px at 40% 80%, white, transparent),
+      radial-gradient(1.5px 1.5px at 85% 25%, white, transparent),
+      radial-gradient(1px 1px at 55% 15%, white, transparent),
+      radial-gradient(1px 1px at 10% 70%, white, transparent),
+      radial-gradient(1.5px 1.5px at 90% 80%, white, transparent),
+      radial-gradient(1px 1px at 33% 45%, white, transparent);
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .twinkle {
+      animation: twinkle 4s ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes twinkle {
+    from {
+      opacity: 0.2;
+    }
+    to {
+      opacity: 0.5;
+    }
+  }
+
+  /* Decorative Om / sacred-geometry fractal backdrop (visible, NOT subliminal).
+     Three stacked layers: generated image, procedural rings, and an SVG
+     mandala component. All low-opacity, aria-hidden, pointer-events: none. */
+
+  /* Layer 1: generated Om/fractal texture image */
+  .om-fractal-image {
+    position: absolute;
+    inset: 0;
+    background-image: url("https://d2xsxph8kpxj0f.cloudfront.net/310519663714363777/8StpbmRewgNb2bsXxWZw3b/om-fractal-backdrop-XDKu6tLdZJmvGJ3kmr5iAx.webp");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: min(120%, 1100px);
+    opacity: 0.07;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+
+  /* Layer 2: procedural fractal pattern — self-similar concentric rings */
+  .om-fractal-procedural {
+    position: absolute;
+    inset: 0;
+    background-image:
+      repeating-radial-gradient(
+        circle at center,
+        oklch(0.7 0.12 295 / 0.05) 0,
+        oklch(0.7 0.12 295 / 0.05) 1px,
+        transparent 1px,
+        transparent 38px
+      ),
+      repeating-radial-gradient(
+        circle at center,
+        oklch(0.75 0.13 220 / 0.04) 0,
+        oklch(0.75 0.13 220 / 0.04) 1px,
+        transparent 1px,
+        transparent 96px
+      ),
+      repeating-radial-gradient(
+        circle at center,
+        rgb(var(--meteorite-gray-rgb) / 0.045) 0,
+        rgb(var(--meteorite-gray-rgb) / 0.045) 1px,
+        transparent 1px,
+        transparent 64px
+      ),
+      repeating-conic-gradient(
+        from 0deg at center,
+        oklch(0.7 0.12 295 / 0.035) 0deg,
+        transparent 6deg,
+        transparent 24deg
+      );
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  /* Layer 3: SVG mandala wrapper (rendered by OmFractalBg component) */
+  .om-fractal-svg {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    opacity: 0.08;
+    pointer-events: none;
+  }
+  .om-fractal-svg > svg {
+    width: min(115%, 1000px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .om-fractal-svg > svg {
+      animation: om-rotate 240s linear infinite;
+      transform-origin: center;
+    }
+  }
+
+  @keyframes om-rotate {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
