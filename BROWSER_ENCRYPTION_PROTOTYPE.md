@@ -2,6 +2,24 @@
 
 The browser package is version 2 and uses the hybrid profile `X25519 + ML-KEM-1024`, `HKDF-SHA-256`, and `AES-256-GCM`. The serialized package is canonical JSON with explicit type, version, algorithm identifiers, recipient key ID, payload ID, metadata, nonce, KEM ciphertext, ephemeral X25519 public key, and authenticated ciphertext. Unsupported profiles, downgrade attempts, malformed packages, wrong recipients, tampering, and size violations are rejected explicitly.
 
+## Binary file envelope (`.pqs`)
+
+The file workflow uses a binary envelope rather than serializing the file as JSON:
+
+```text
+[PQS1 magic: 4 bytes]
+[format version: 1 byte, value 1]
+[header length: uint32 big-endian]
+[canonical UTF-8 JSON header]
+[raw AES-GCM ciphertext payload]
+```
+
+The header contains only cryptographic routing and verification fields: payload ID, recipient key ID, algorithm profile, KEM ciphertext, ephemeral X25519 public key, nonce, signer key ID/public key, and ML-DSA-65 signature. File name, MIME type, and file size are packed into the encrypted plaintext metadata and are not exposed in the clear header. The signature covers `canonicalHeaderWithEmptySignature || rawCiphertext`; the receiver validates framing and fields, verifies that signature, and only then derives the hybrid content key and decrypts.
+
+The browser prototype accepts non-empty PDF and other binary files up to 25 MB and shows the exact limit message `This browser prototype supports files up to 25 MB.` The base64 representation used internally while reusing the version-2 hybrid primitive can be larger than 25 MB; the 25 MB limit applies to the original file, not to the encoded envelope. File reads, metadata packing/unpacking, signing, verification, encryption, and decryption for this workflow occur in `client/src/lib/encryptionWorker.ts`. The UI passes `File` objects to the worker and receives only public identifiers or result buffers. Downloads use real `Blob` objects and revoke their object URLs after starting the download.
+
+The `/encrypt-prototype` page has two explicit modes: **Encrypt PDF / protect a file** and **Decrypt `.pqs` / open a protected file**. The current demo is offline and uses no HTTP request; a future transport may store the binary package, but it must never receive plaintext, private keys, or shared secrets.
+
 ## Enterprise Phase 1: worker-owned secrets and sender signatures
 
 `client/src/lib/encryptionWorker.ts` owns the in-memory recipient `RecipientKeyPair` and ML-DSA `SigningKeyPair`. The UI-facing bridge in `client/src/lib/encryptionWorkerClient.ts` exposes only public IDs, operation results, signed envelopes, and verification results. Private ML-KEM, X25519, and ML-DSA secret bytes are generated and retained inside the worker rather than in React state or the DOM thread. Requests use `postMessage`, response IDs, timeouts, and serialized errors. Node/Vitest uses a clearly identified local fallback because `Worker` is unavailable there.

@@ -23,6 +23,18 @@ describe("encryption worker bridge", () => {
     client.close();
   });
 
+  it("encrypts and decrypts a binary File through the worker bridge", async () => {
+    const client = createWorkerCryptoClient();
+    const original = Uint8Array.from([0, 255, 1, 2, 128]);
+    const input = new File([original], "evidence.pdf", { type: "application/pdf" });
+    const encrypted = await client.encryptBinary(input);
+    const restored = await client.decryptBinary(new File([encrypted.packageBytes], "evidence.pdf.pqs", { type: "application/octet-stream" }));
+    expect(Array.from(new Uint8Array(restored.fileBytes))).toEqual(Array.from(original));
+    expect(restored.fileName).toBe("evidence.pdf");
+    expect(restored.contentType).toBe("application/pdf");
+    client.close();
+  });
+
   it("keeps a separately supplied signer public key verifiable without sharing its secret", async () => {
     const signer = generateSigningKeyPair();
     expect(signer.publicKey).toHaveProperty("publicKeyBytes");

@@ -5,3 +5,29 @@ dist/
 !.env.example
 .DS_Store
 coverage/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+credentials.json
+secrets.json
+**/credentials/
+**/secrets/
+
+# Local databases and backups
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.bak
+*.sql
+
+# Local logs
+*.log

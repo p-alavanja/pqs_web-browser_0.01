@@ -18,8 +18,9 @@ export const SIGNED_PAYLOAD_TYPE = "pqsl.signed-encrypted-payload" as const;
 export const SIGNED_PAYLOAD_VERSION = 1 as const;
 
 export const PROTOTYPE_LIMITS = {
-  maxDocumentBytes: 8 * 1024 * 1024,
-  maxPackageBytes: 16 * 1024 * 1024,
+  maxDocumentBytes: 25 * 1024 * 1024,
+  // Base64 expands a 25 MB binary payload; keep the file limit separate from the envelope limit.
+  maxPackageBytes: 40 * 1024 * 1024,
   maxContentTypeBytes: 128,
 } as const;
 
@@ -258,10 +259,10 @@ export function validateRecipientPublicKey(publicKey: RecipientPublicKey): Recip
   return publicKey;
 }
 
-function assertPayloadBytes(plaintext: Uint8Array): void {
+function assertPayloadBytes(plaintext: Uint8Array, maxBytes = PROTOTYPE_LIMITS.maxDocumentBytes): void {
   if (!(plaintext instanceof Uint8Array)) fail("INVALID_INPUT", "Plaintext must be a Uint8Array");
   if (plaintext.length === 0) fail("INVALID_INPUT", "Plaintext cannot be empty");
-  if (plaintext.length > PROTOTYPE_LIMITS.maxDocumentBytes) fail("SIZE_LIMIT_EXCEEDED", "Plaintext exceeds the browser prototype size limit");
+  if (plaintext.length > maxBytes) fail("SIZE_LIMIT_EXCEEDED", "Plaintext exceeds the browser prototype size limit");
 }
 
 function signatureKeyId(publicKeyBytes: Uint8Array): string {
@@ -279,11 +280,38 @@ function assertSigningPublicKey(publicKey: SigningPublicKey): void {
   if (signatureKeyId(publicKey.publicKeyBytes) !== publicKey.keyId) throw new SignatureError("MALFORMED_SIGNATURE", "Signing key identifier does not match its public key");
 }
 
+export function validateSigningPublicKey(publicKey: SigningPublicKey): SigningPublicKey {
+  assertSigningPublicKey(publicKey);
+  return publicKey;
+}
+
 export function generateSigningKeyPair(): SigningKeyPair {
   const generated = ml_dsa65.keygen();
   const publicKeyBytes = cloneBytes(generated.publicKey);
   const secretKeyBytes = cloneBytes(generated.secretKey);
   return { publicKey: { algorithm: SIGNATURE_ALGORITHM, keyId: signatureKeyId(publicKeyBytes), publicKeyBytes }, secretKeyBytes };
+}
+
+export function signMessageBytes(message: Uint8Array, signingKeyPair: SigningKeyPair): Uint8Array {
+  assertSigningPublicKey(signingKeyPair.publicKey);
+  if (signingKeyPair.secretKeyBytes.length !== ml_dsa65.lengths.secretKey) throw new SignatureError("MALFORMED_SIGNATURE", "ML-DSA signing secret key has an invalid length");
+  try {
+    return cloneBytes(ml_dsa65.sign(message, signingKeyPair.secretKeyBytes));
+  } catch {
+    throw new SignatureError("INVALID_SIGNATURE", "ML-DSA signing failed");
+  }
+}
+
+export function verifyMessageBytes(message: Uint8Array, signature: Uint8Array, signer: SigningPublicKey): true {
+  assertSigningPublicKey(signer);
+  if (signature.length !== ml_dsa65.lengths.signature) throw new SignatureError("MALFORMED_SIGNATURE", "ML-DSA signature has an invalid length");
+  try {
+    if (!ml_dsa65.verify(signature, message, signer.publicKeyBytes)) throw new SignatureError("INVALID_SIGNATURE", "ML-DSA signature verification failed");
+    return true;
+  } catch (error) {
+    if (error instanceof SignatureError) throw error;
+    throw new SignatureError("INVALID_SIGNATURE", "ML-DSA signature verification failed");
+  }
 }
 
 /** Extract the public verification key carried by an envelope. Trust binding remains external. */
@@ -412,8 +440,8 @@ export function encapsulateHybridKey(recipientPublicKey: RecipientPublicKey): Hy
   }
 }
 
-export function encryptPayload(plaintext: Uint8Array, recipientPublicKey: RecipientPublicKey, options: { contentType?: string; now?: Date } = {}): EncryptedPayloadPackage {
-  assertPayloadBytes(plaintext);
+export function encryptPayload(plaintext: Uint8Array, recipientPublicKey: RecipientPublicKey, options: { contentType?: string; now?: Date; maxPlaintextBytes?: number } = {}): EncryptedPayloadPackage {
+  assertPayloadBytes(plaintext, options.maxPlaintextBytes);
   assertPublicKey(recipientPublicKey);
   const contentType = options.contentType ?? "application/octet-stream";
   if (!contentType || encoder.encode(contentType).length > PROTOTYPE_LIMITS.maxContentTypeBytes) fail("INVALID_INPUT", "Content type is invalid or too long");

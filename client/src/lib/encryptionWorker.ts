@@ -14,10 +14,13 @@ import {
   verifySignedEncryptedPayload,
 } from "./browserEncryption";
 import { createEncryptedKeyVault, openEncryptedKeyVault, type WorkerVaultMaterial } from "./keyVault";
+import { decryptBinaryFile, encryptBinaryFile, type BinaryDecryptedFile, type BinaryEncryptedFile } from "./binaryEnvelope";
 
 type WorkerRequest =
   | { id: string; operation: "initialize" }
   | { id: string; operation: "encrypt"; plaintext: ArrayBuffer; contentType?: string }
+  | { id: string; operation: "encryptBinary"; file: File }
+  | { id: string; operation: "decryptBinary"; packageFile: File }
   | { id: string; operation: "decrypt"; package: EncryptedPayloadPackage }
   | { id: string; operation: "sign"; package: EncryptedPayloadPackage }
   | { id: string; operation: "verify"; signed: SignedEncryptedPayload; signer: SigningPublicKey }
@@ -41,6 +44,8 @@ export type WorkerSessionPublicState = {
 export type EncryptionWorkerBridge = {
   initialize(): Promise<WorkerSessionPublicState>;
   encrypt(plaintext: Uint8Array, contentType?: string): Promise<EncryptedPayloadPackage>;
+  encryptBinary(file: File): Promise<BinaryEncryptedFile>;
+  decryptBinary(packageFile: File): Promise<BinaryDecryptedFile>;
   decrypt(pkg: EncryptedPayloadPackage): Promise<ReturnType<typeof decryptPayload>>;
   sign(pkg: EncryptedPayloadPackage): Promise<SignedEncryptedPayload>;
   verify(signed: SignedEncryptedPayload, signer: SigningPublicKey): Promise<true>;
@@ -93,6 +98,12 @@ export async function handleEncryptionWorkerRequest(request: WorkerRequest): Pro
   switch (request.operation) {
     case "encrypt":
       return encryptPayload(new Uint8Array(request.plaintext), workerRecipient.publicKey, { contentType: request.contentType });
+    case "encryptBinary": {
+      const fileBytes = await request.file.arrayBuffer();
+      return encryptBinaryFile(fileBytes, request.file.name, request.file.type || "application/octet-stream", workerRecipient.publicKey, workerSigner);
+    }
+    case "decryptBinary":
+      return decryptBinaryFile(await request.packageFile.arrayBuffer(), workerRecipient);
     case "decrypt":
       return decryptPayload(request.package, workerRecipient);
     case "sign":
@@ -133,6 +144,8 @@ export function createFallbackEncryptionWorkerBridge(): EncryptionWorkerBridge {
       if (!initialized) await this.initialize();
       return handleEncryptionWorkerRequest({ id: crypto.randomUUID(), operation: "encrypt", plaintext: transferableBytes(plaintext), contentType }) as Promise<EncryptedPayloadPackage>;
     },
+    async encryptBinary(file) { if (!initialized) await this.initialize(); return handleEncryptionWorkerRequest({ id: crypto.randomUUID(), operation: "encryptBinary", file }) as Promise<BinaryEncryptedFile>; },
+    async decryptBinary(packageFile) { if (!initialized) await this.initialize(); return handleEncryptionWorkerRequest({ id: crypto.randomUUID(), operation: "decryptBinary", packageFile }) as Promise<BinaryDecryptedFile>; },
     async decrypt(pkg) { if (!initialized) await this.initialize(); return handleEncryptionWorkerRequest({ id: crypto.randomUUID(), operation: "decrypt", package: pkg }) as Promise<ReturnType<typeof decryptPayload>>; },
     async sign(pkg) { if (!initialized) await this.initialize(); return handleEncryptionWorkerRequest({ id: crypto.randomUUID(), operation: "sign", package: pkg }) as Promise<SignedEncryptedPayload>; },
     async verify(signed, signer) { if (!initialized) await this.initialize(); return handleEncryptionWorkerRequest({ id: crypto.randomUUID(), operation: "verify", signed, signer }) as Promise<true>; },
@@ -166,6 +179,8 @@ export function createEncryptionWorkerBridge(options: { timeoutMs?: number } = {
   return {
     initialize: () => request<WorkerSessionPublicState>("initialize"),
     encrypt: (plaintext, contentType) => { const transferable = transferableBytes(plaintext); return request<EncryptedPayloadPackage>("encrypt", { plaintext: transferable, contentType } as never, [transferable]); },
+    encryptBinary: (file) => request<BinaryEncryptedFile>("encryptBinary", { file } as never),
+    decryptBinary: (packageFile) => request<BinaryDecryptedFile>("decryptBinary", { packageFile } as never),
     decrypt: (pkg) => request<ReturnType<typeof decryptPayload>>("decrypt", { package: pkg } as never),
     sign: (pkg) => request<SignedEncryptedPayload>("sign", { package: pkg } as never),
     verify: (signed, signer) => request<true>("verify", { signed, signer } as never),

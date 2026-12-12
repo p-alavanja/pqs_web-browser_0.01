@@ -16,6 +16,7 @@ import {
   validateRecipientPublicKey,
 } from "./browserEncryption";
 import { createWorkerCryptoClient, type WorkerCryptoClient } from "./encryptionWorkerClient";
+import type { BinaryDecryptedFile, BinaryEncryptedFile } from "./binaryEnvelope";
 
 export type LocalEncryptionSession = {
   recipient: RecipientKeyPair;
@@ -115,6 +116,14 @@ export async function encryptFileWithWorker(file: File, session: WorkerApplicati
   const encryptedPackage = await session.crypto.encrypt(plaintext, file.type || "application/octet-stream");
   const recovered = await session.crypto.decrypt(encryptedPackage);
   return resultFromPackage(encryptedPackage, serializeEncryptedPayload(encryptedPackage), recovered);
+}
+
+export async function encryptBinaryFileWithWorker(file: File, session: WorkerApplicationSession): Promise<BinaryEncryptedFile> {
+  return session.crypto.encryptBinary(file);
+}
+
+export async function decryptBinaryPackageWithWorker(packageFile: File, session: WorkerApplicationSession): Promise<BinaryDecryptedFile> {
+  return session.crypto.decryptBinary(packageFile);
 }
 
 export async function decryptSerializedPackageWithWorker(serializedPackage: string, session: WorkerApplicationSession): Promise<LocalEncryptionResult> {
