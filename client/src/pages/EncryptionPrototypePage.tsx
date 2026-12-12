@@ -2,6 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileKey2, FileLock2, KeyRound, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { createWorkerApplicationSession, decryptBinaryPackageWithWorker, encryptBinaryFileWithWorker, type WorkerApplicationSession } from "@/lib/encryptionApplication";
 import type { BinaryDecryptedFile, BinaryEncryptedFile } from "@/lib/binaryEnvelope";
+import { describePackage, packageContainsText, type PackageDescription } from "@/lib/demoInspection";
+import { AlgorandAnchor, ByteComparison, measureOperation, OperationPipeline, PackageInspector, TamperLab, type OperationReport } from "@/components/demo/DemoPanels";
+
+const PREVIEW_BYTES = 48;
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 type Mode = "encrypt" | "decrypt";
@@ -19,6 +23,15 @@ export default function EncryptionPrototypePage() {
   const [statusKind, setStatusKind] = useState<StatusKind>("idle");
   const [error, setError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [report, setReport] = useState<OperationReport | null>(null);
+  const [demo, setDemo] = useState<{ info: PackageDescription; originalPreview: Uint8Array; nameFound: boolean; typeFound: boolean } | null>(null);
+
+  const resetResults = () => {
+    setEncrypted(null);
+    setDecrypted(null);
+    setReport(null);
+    setDemo(null);
+  };
 
   useEffect(() => {
     const session = createWorkerApplicationSession();
@@ -37,8 +50,7 @@ export default function EncryptionPrototypePage() {
   const chooseMode = (nextMode: Mode) => {
     setMode(nextMode);
     setSelectedFile(null);
-    setEncrypted(null);
-    setDecrypted(null);
+    resetResults();
     setError(null);
     setStatus(nextMode === "encrypt" ? "Choose a file to protect." : "Choose a .pqs file to open.");
     setStatusKind("idle");
@@ -47,8 +59,7 @@ export default function EncryptionPrototypePage() {
   const acceptFile = (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    setEncrypted(null);
-    setDecrypted(null);
+    resetResults();
     if (mode === "encrypt" && file.size > MAX_FILE_BYTES) {
       setSelectedFile(null);
       setStatusKind("error");
@@ -72,24 +83,45 @@ export default function EncryptionPrototypePage() {
     const session = sessionRef.current;
     if (!selectedFile || !session || statusKind === "working") return;
     setError(null);
+    resetResults();
     setStatusKind("working");
-    try {
-      if (mode === "encrypt") {
-        setStatus("Encrypting locally inside the isolated worker…");
-        const result = await encryptBinaryFileWithWorker(selectedFile, session);
-        setEncrypted(result);
-        setStatusKind("success");
-        setStatus("Signed and protected. Your .pqs file is ready to download.");
-      } else {
-        setStatus("Checking the signature, then decrypting inside the isolated worker…");
-        const result = await decryptBinaryPackageWithWorker(selectedFile, session);
-        setDecrypted(result);
-        setStatusKind("success");
-        setStatus("Signature verified and the original file was restored.");
+    if (mode === "encrypt") {
+      setStatus("Encrypting locally inside the isolated worker…");
+      const { value, error: cause, report: measured } = await measureOperation("encrypt", () => encryptBinaryFileWithWorker(selectedFile, session));
+      setReport(measured);
+      if (!value) {
+        return showError(cause, "The file could not be protected.");
       }
-    } catch (cause) {
-      showError(cause, mode === "encrypt" ? "The file could not be protected." : "The protected file could not be opened.");
+
+      // A short preview of the user's own file, only for the before/after comparison.
+      const originalPreview = new Uint8Array(await selectedFile.slice(0, PREVIEW_BYTES).arrayBuffer());
+      setDemo({
+        info: describePackage(value.packageBytes),
+        originalPreview,
+        nameFound: packageContainsText(value.packageBytes, value.fileName),
+        typeFound: packageContainsText(value.packageBytes, value.contentType),
+      });
+      setEncrypted(value);
+      setStatusKind("success");
+      setStatus("Signed and protected. Your .pqs file is ready to download.");
+    } else {
+      setStatus("Checking the signature, then decrypting inside the isolated worker…");
+      const { value, error: cause, report: measured } = await measureOperation("decrypt", () => decryptBinaryPackageWithWorker(selectedFile, session));
+      setReport(measured);
+      if (!value) {
+        return showError(cause, "The protected file could not be opened.");
+      }
+
+      setDecrypted(value);
+      setStatusKind("success");
+      setStatus("Signature verified and the original file was restored.");
     }
+  };
+
+  const openPackageBytes = (bytes: ArrayBuffer, name: string) => {
+    const session = sessionRef.current;
+    if (!session) return Promise.reject(new Error("The crypto worker is not ready."));
+    return decryptBinaryPackageWithWorker(new File([bytes], name, { type: "application/octet-stream" }), session);
   };
 
   const download = (bytes: ArrayBuffer, name: string, type: string) => {
@@ -113,7 +145,6 @@ export default function EncryptionPrototypePage() {
       <div className="mx-auto max-w-4xl space-y-8">
         <nav className="flex items-center justify-between gap-4" aria-label="Page navigation">
           <a href="#start" className="inline-flex items-center gap-2 text-sm font-semibold text-teal-200 hover:text-teal-100"><FileLock2 className="h-5 w-5" aria-hidden="true" />Private file demo</a>
-          <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-center text-[10px] font-semibold tracking-[0.12em] text-amber-300 sm:text-xs">EXPERIMENTAL PROTOTYPE</span>
         </nav>
 
         <header className="max-w-3xl space-y-5">
@@ -155,7 +186,18 @@ export default function EncryptionPrototypePage() {
           {decrypted && <ResultCard title="Original file restored" name={decrypted.fileName} detail={`${formatBytes(decrypted.fileSize)} · ${decrypted.contentType}`} onDownload={() => download(decrypted.fileBytes, decrypted.fileName, decrypted.contentType)} />}
         </section>
 
-        <details className="rounded-2xl border border-border/60 bg-card/30 p-5 sm:p-6"><summary className="cursor-pointer font-display text-lg font-semibold">Technical details</summary><div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground"><p>Private keys stay in a Web Worker. The binary envelope uses <strong className="text-foreground">PQS1</strong>, format version 1, a big-endian header length, canonical UTF-8 JSON, and raw encrypted bytes.</p><p>The cryptographic profile is X25519 + ML-KEM-1024, HKDF-SHA-256, AES-256-GCM, and a separate ML-DSA-65 signature. File name, MIME type, and size are inside the encrypted plaintext metadata.</p><p>Session recipient key ID: <code className="break-all">{keys?.recipientKeyId ?? "initializing"}</code><br />Session signer key ID: <code className="break-all">{keys?.signerKeyId ?? "initializing"}</code></p><p>The current page is local-only: no network request is made and there is no production key directory. Worker isolation does not by itself protect against XSS, compromised dependencies, hostile extensions, or a compromised device.</p></div></details>
+        {(statusKind === "working" || report) && <OperationPipeline kind={mode} working={statusKind === "working"} report={report} />}
+
+        {encrypted && demo && (
+          <>
+            <ByteComparison fileName={encrypted.fileName} original={demo.originalPreview} encrypted={new Uint8Array(encrypted.packageBytes, demo.info.payloadOffset, Math.min(PREVIEW_BYTES, demo.info.payloadBytes))} />
+            <PackageInspector info={demo.info} fileName={encrypted.fileName} contentType={encrypted.contentType} fileSize={encrypted.fileSize} nameFound={demo.nameFound} typeFound={demo.typeFound} />
+            <TamperLab packageBytes={encrypted.packageBytes} fileName={encrypted.fileName} openPackage={openPackageBytes} onDownload={download} />
+            <AlgorandAnchor packageBytes={encrypted.packageBytes} />
+          </>
+        )}
+
+        <details className="rounded-2xl border border-border/60 bg-card/30 p-5 sm:p-6"><summary className="cursor-pointer font-display text-lg font-semibold">Technical details</summary><div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground"><p>Private keys stay in a Web Worker. The binary envelope uses <strong className="text-foreground">PQS1</strong>, format version 1, a big-endian header length, canonical UTF-8 JSON, and raw encrypted bytes.</p><p>The cryptographic profile is X25519 + ML-KEM-1024, HKDF-SHA-256, AES-256-GCM, and a separate ML-DSA-65 signature. File name, MIME type, and size are inside the encrypted plaintext metadata.</p><p>Session recipient key ID: <code className="break-all">{keys?.recipientKeyId ?? "initializing"}</code><br />Session signer key ID: <code className="break-all">{keys?.signerKeyId ?? "initializing"}</code></p><p>Encryption, signing, verification and decryption are local-only: they make no network requests, and there is no production key directory.</p><p>Optional timestamp: the page can record the SHA-256 fingerprint of an encrypted <code>.pqs</code> package on <strong className="text-foreground">Algorand TestNet</strong>, as a zero-amount transaction whose note is <code>pqs1:sha256:&lt;fingerprint&gt;</code>. Only the fingerprint is sent to this server, which signs the transaction with its TestNet account. The file, the package and all keys stay in the browser. Anyone can later recompute the fingerprint and compare it with the public record to prove the package existed unchanged at that time. The fingerprint reveals nothing about the file's contents. Contacting the server and Algorand happens only when this step is used.</p><p>Worker isolation does not by itself protect against XSS, compromised dependencies, hostile extensions, or a compromised device.</p></div></details>
 
         <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-5 text-sm text-amber-100"><div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" /><div><p className="font-semibold">Prototype boundary</p><p className="mt-1 text-amber-100/80">This is a browser prototype, not production-hardened file sharing. A real service still needs authenticated recipient key discovery, key rotation and revocation, replay protection, secure deployment, and independent security review.</p></div></div></section>
       </div>
